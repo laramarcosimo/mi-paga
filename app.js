@@ -2046,13 +2046,13 @@ ${spForm()}
 <button class="b" onclick="add()">Guardar</button></div>`;
   return `<button class="chip" onclick="cancelE()" style="margin-bottom:10px">${ic("left", 16)} Volver</button><div class="card"><h2>Apuntar</h2><div class="chips">${[["env", "Hice un Bizum"], ["rec", "Me hicieron un Bizum"], ["deb", "Me deben"], ["owe", "Debo"], ["spl", "Pagué por varios"]].map(([k, v]) => `<button class="chip ${k == "spl" ? "on" : ""}" onclick="${k == "spl" ? "" : `spBack('${k}')`}">${v}</button>`).join("")}</div>
 <p class="tip hint" style="margin:-2px 0 12px">Pagaste tú un gasto de varios: se resta entero de tu cuenta, cuenta solo tu parte como gasto y lo de los demás pasa a «Me deben».</p>
-<p class="lab">Importe total que pagaste<span class="req">*</span></p><input id="qa" type="number" inputmode="decimal" step="0.01" min="0" placeholder="0,00" value="${q.a}" style="font-size:22px;margin-bottom:10px" oninput="rd();spInfo()">
-<p class="lab">Categoría</p>${catChips("c")}${subF(q.c)}
-${needW() ? `<p class="lab">¿Qué es? (obligatorio)</p><input id="qwh" placeholder="Ej. cena de cumpleaños…" value="${esc(q.what)}" style="margin-bottom:10px">` : ""}
+${spOld()}<p class="lab">Importe total que pagaste<span class="req">*</span></p><input id="qa" type="number" inputmode="decimal" step="0.01" min="0" placeholder="0,00" value="${q.a}" ${q.slk ? "readonly" : ""} style="font-size:22px;margin-bottom:10px" oninput="rd();spInfo()">
+${q.slk ? "" : `<p class="lab">Categoría</p>${catChips("c")}${subF(q.c)}
+${needW() ? `<p class="lab">¿Qué es? (obligatorio)</p><input id="qwh" placeholder="Ej. cena de cumpleaños…" value="${esc(q.what)}" style="margin-bottom:10px">` : ""}`}
 ${spForm()}
-<p class="lab">Desde qué cuenta</p><div class="chips">${AC.map((a) => `<button class="chip ${q.ac == a ? "on" : ""}" data-a="${esc(a)}" onclick="sq('ac',this.dataset.a)">${esc(a)}</button>`).join("")}</div>
+${q.slk ? "" : `<p class="lab">Desde qué cuenta</p><div class="chips">${AC.map((a) => `<button class="chip ${q.ac == a ? "on" : ""}" data-a="${esc(a)}" onclick="sq('ac',this.dataset.a)">${esc(a)}</button>`).join("")}</div>
 <div class="grid" style="margin-bottom:12px"><div><p class="lab">Fecha</p><input id="qd" type="date" value="${q.d || today()}"></div><div><p class="lab">Nota<span class="hint opt"> (opcional)</span></p><input id="qn" placeholder="${hOn() ? "Opcional" : ""}" value="${esc(q.n)}"></div></div>
-<button class="b" onclick="add()">Guardar</button></div>`;
+`}<button class="b" onclick="add()">Guardar</button></div>`;
 }
 function spInfo() {
   const e = $("spi");
@@ -2852,6 +2852,22 @@ function dpInfo() {
   const e = $("dpi");
   if (e) e.innerHTML = dpTxt();
 }
+function spPick(id) {
+  rd();
+  q.slk = id;
+  const o = S.tx.find((t) => t.id == id);
+  if (o) {
+    q.a = String(o.a);
+    q.c = EC.includes(o.c) ? o.c : "Otros";
+    q.ac = o.ac || q.ac;
+    q.what = o.what || "";
+    q.d = o.d;
+  }
+  R();
+}
+function spOld() {
+  return `<label class="chk" style="margin-bottom:6px"><input type="checkbox" ${q.spy ? "checked" : ""} onchange="rd();q.spy=this.checked;if(!this.checked)q.slk='';R()"><b>Es de algo que ya pagué yo</b></label>${q.spy ? `<p class="lab">¿Cuál?</p><select onchange="spPick(this.value)" style="margin-bottom:10px"><option value="">Elige el gasto</option>${S.tx.filter((t) => t.k == "g" && !t.r && t.sh == null && t.d >= addD(today(), -90)).sort((a, b) => b.d.localeCompare(a.d)).slice(0, 40).map((t) => `<option value="${t.id}" ${q.slk == t.id ? "selected" : ""}>${fd(t.d).slice(0, 5)} · ${esc(t.c)}${t.what ? " · " + esc(t.what) : ""} · ${f0(t.a)}</option>`).join("")}</select>` : ""}`;
+}
 function spAp(on) {
   rd();
   q.sp = on;
@@ -3013,6 +3029,24 @@ function add() {
     cancelE();
     return;
   }
+  const slo = q.sp && !q.id && q.slk && S.tx.find((t2) => t2.id == q.slk && t2.k == "g" && !t2.r && t2.sh == null);
+  if (slo) {
+    q.a = String(slo.a);
+    const sp2 = spCalc();
+    if (!sp2 || sp2.err) {
+      toast(sp2 ? "Lo que te deben es más que el total" : "Completa cómo se reparte el gasto");
+      return;
+    }
+    L = { k: "all", v: JSON.parse(JSON.stringify(S)) };
+    slo.sh = sp2.mine;
+    for (const x of sp2.list) S.bz.push({ id: uid(), t: "deb", p: x.p, a: x.a, c: "Parte de " + (slo.what || slo.n || slo.c), d: slo.d, ac: slo.ac, g: slo.id });
+    save();
+    toast("Repartido · tu parte " + f(sp2.mine) + " · te deben " + f(sum(sp2.list, (x) => x.a)), 1);
+    cancelE();
+    tab = pt || "res";
+    R();
+    return;
+  }
   if (needW() && !q.what.trim()) {
     toast("Escribe qué es");
     $("qwh").focus();
@@ -3094,6 +3128,8 @@ function add() {
   q.snm = "";
   q.sm = "eq";
   q.dpart = "all";
+  q.spy = false;
+  q.slk = "";
   q.dpa = "";
   q.rows = [];
   q.ac = defAc();
@@ -3128,6 +3164,8 @@ function cancelE() {
   q.snm = "";
   q.sm = "eq";
   q.dpart = "all";
+  q.spy = false;
+  q.slk = "";
   q.dpa = "";
   q.rows = [];
   q.id = null;
@@ -3946,7 +3984,7 @@ function R0() {
   const n = tab == "res" || tab == "inf" || tab == "biz" ? ["nm", (new Date(mo + "-01T12:00")).toLocaleDateString("es-ES", { month: "long", year: "numeric" })] : tab == "ano" ? ["ny", yr] : tab == "sem" ? ["nw", wl()] : tab == "dia" ? ["nd", (new Date(dday + "T12:00")).toLocaleDateString("es-ES", { weekday: "short", day: "numeric", month: "short" })] : null;
   $("hn").innerHTML = n ? `<button class="x" onclick="${n[0]}(-1)" aria-label="Anterior">${ic("left", 20)}</button><strong style="text-align:center;font-size:15px">${n[1]}</strong><button class="x" onclick="${n[0]}(1)" aria-label="Siguiente">${ic("right", 20)}</button>` : "";
   $("nav").innerHTML = visT().map((k) => [k, k == "inv" ? "Invertir" : tabN(k)]).map(([k, v]) => `<button class="${k == tab || k == "vis" && isV(tab) || k == "biz" && tab == "bzf" ? "on" : ""}" onclick="go('${k}')"><svg viewBox="0 0 24 24" width="22" height="22" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">${IC[k]}</svg><span>${v}</span></button>`).join("");
-  $("app").innerHTML = (navigator.onLine ? "" : `<div class="offl">${ic("cloud", 15)} Sin conexión. Lo que apuntes se guarda en el móvil y la copia se hace sola al volver internet.</div>`) + (isV(tab) ? vSeg() : "") + (sbDown && S.sbu && navigator.onLine && tab != "gas" && tab != "bzf" && tab != "bus" ? sbBan() : "") + (tab != "gas" && tab != "bzf" && tab != "bus" && tab != "pre" && !sbDown && bkDue() ? bkBan(bkDue()) : "") + (pq.length && tab != "gas" && !(tab == "bzf" && bpi != null) ? `<div class="apb"><div class="t">${qTit()}</div><div class="s">${esc(qDes(pq[0]))}${pq.length > 1 ? " y " + (pq.length - 1) + " más" : ""}</div><button onclick="openP()">Revisar y apuntar</button></div>` : "") + { sem: vSem, ano: vAno, res: vRes, gas: vGas, bzf: vBzF, bus: vBus, cue: vCue, pre: () => vPre() + `<div class="card" style="text-align:center"><p class="mut" style="font-size:13px;margin:0 0 8px">Versión de la app: <b>8 dic · 12:10</b></p><button class="chip" onclick="updApp()">Buscar actualización</button><p class="mut" style="font-size:12px;margin:8px 0 0">No borra tus datos. Si tienes internet, recarga la app con la última versión.</p></div>` + vCats() + vCont() + vUI() + vExp() + `<div class="endb"><button class="chip" onclick="tourGo()">${ic("play", 17)} Ver tutorial</button><button class="chip" onclick="obOn=true;ob=0;go('res')">${ic("refresh", 17)} Repetir bienvenida</button></div>`, inf: vInf, biz: vBiz, dia: vDia, inv: vInv }[tab]();
+  $("app").innerHTML = (navigator.onLine ? "" : `<div class="offl">${ic("cloud", 15)} Sin conexión. Lo que apuntes se guarda en el móvil y la copia se hace sola al volver internet.</div>`) + (isV(tab) ? vSeg() : "") + (sbDown && S.sbu && navigator.onLine && tab != "gas" && tab != "bzf" && tab != "bus" ? sbBan() : "") + (tab != "gas" && tab != "bzf" && tab != "bus" && tab != "pre" && !sbDown && bkDue() ? bkBan(bkDue()) : "") + (pq.length && tab != "gas" && !(tab == "bzf" && bpi != null) ? `<div class="apb"><div class="t">${qTit()}</div><div class="s">${esc(qDes(pq[0]))}${pq.length > 1 ? " y " + (pq.length - 1) + " más" : ""}</div><button onclick="openP()">Revisar y apuntar</button></div>` : "") + { sem: vSem, ano: vAno, res: vRes, gas: vGas, bzf: vBzF, bus: vBus, cue: vCue, pre: () => vPre() + `<div class="card" style="text-align:center"><p class="mut" style="font-size:13px;margin:0 0 8px">Versión de la app: <b>8 dic · 12:25</b></p><button class="chip" onclick="updApp()">Buscar actualización</button><p class="mut" style="font-size:12px;margin:8px 0 0">No borra tus datos. Si tienes internet, recarga la app con la última versión.</p></div>` + vCats() + vCont() + vUI() + vExp() + `<div class="endb"><button class="chip" onclick="tourGo()">${ic("play", 17)} Ver tutorial</button><button class="chip" onclick="obOn=true;ob=0;go('res')">${ic("refresh", 17)} Repetir bienvenida</button></div>`, inf: vInf, biz: vBiz, dia: vDia, inv: vInv }[tab]();
   $("fab").hidden = tab == "gas" || tab == "bzf" || tab == "cue" || tab == "bus";
   if (tab == "pre") {
     accSet();
