@@ -1968,6 +1968,8 @@ function rd() {
   if (qc) q.cur = qc.value;
   const qv = $("qdv");
   if (qv) q.dv2 = qv.value;
+  const qp = $("qdpa");
+  if (qp) q.dpa = qp.value;
   const qx = $("qfx");
   if (qx) q.fx = qx.value;
   const w = $("qwh");
@@ -2034,6 +2036,14 @@ function spBack(k) {
   R();
 }
 function vSpf() {
+  if (ap) return `<button class="chip" onclick="cancelE()" style="margin-bottom:10px">${ic("left", 16)} Volver</button><div class="apb"><div class="t">${ic("card", 18)} Pago con Apple Pay${ap != "Apple Pay" ? " en " + esc(ap) : ""}</div><div class="s">Revisa el reparto y pulsa «Guardar».${pqi != null && pq.length > 1 ? pq.length == 2 ? " Después te queda 1 más." : " Después te quedan " + (pq.length - 1) + " más." : ""}</div>${dupH("p")}${pqi != null && !pDupTxt ? '<button class="sec" onclick="skipP()">Descartar este pago</button>' : ""}</div><div class="card"><h2>Pagué por varios</h2><div class="chips"><button class="chip" onclick="spAp(false)">Gasto normal</button><button class="chip on">Pagué por varios</button></div>
+<p class="tip hint" style="margin:-2px 0 12px">Pagaste tú un gasto de varios: se resta entero de tu cuenta, cuenta solo tu parte como gasto y lo de los demás pasa a «Me deben».</p>
+<p class="lab">Importe total que pagaste<span class="req">*</span></p><input id="qa" type="number" inputmode="decimal" step="0.01" min="0" placeholder="0,00" value="${q.a}" style="font-size:22px;margin-bottom:10px" oninput="rd();spInfo()">
+<p class="lab">Categoría</p>${catChips("c")}${subF(q.c)}
+${needW() ? `<p class="lab">¿Qué es? (obligatorio)</p><input id="qwh" placeholder="Ej. cena de cumpleaños…" value="${esc(q.what)}" style="margin-bottom:10px">` : ""}
+${spForm()}
+<div class="grid" style="margin-bottom:12px"><div><p class="lab">Fecha</p><input id="qd" type="date" value="${q.d || today()}"></div><div><p class="lab">Nota<span class="hint opt"> (opcional)</span></p><input id="qn" placeholder="${hOn() ? "Opcional" : ""}" value="${esc(q.n)}"></div></div>
+<button class="b" onclick="add()">Guardar</button></div>`;
   return `<button class="chip" onclick="cancelE()" style="margin-bottom:10px">${ic("left", 16)} Volver</button><div class="card"><h2>Apuntar</h2><div class="chips">${[["env", "Hice un Bizum"], ["rec", "Me hicieron un Bizum"], ["deb", "Me deben"], ["owe", "Debo"], ["spl", "Pagué por varios"]].map(([k, v]) => `<button class="chip ${k == "spl" ? "on" : ""}" onclick="${k == "spl" ? "" : `spBack('${k}')`}">${v}</button>`).join("")}</div>
 <p class="tip hint" style="margin:-2px 0 12px">Pagaste tú un gasto de varios: se resta entero de tu cuenta, cuenta solo tu parte como gasto y lo de los demás pasa a «Me deben».</p>
 <p class="lab">Importe total que pagaste<span class="req">*</span></p><input id="qa" type="number" inputmode="decimal" step="0.01" min="0" placeholder="0,00" value="${q.a}" style="font-size:22px;margin-bottom:10px" oninput="rd();spInfo()">
@@ -2819,9 +2829,40 @@ function tSet(m) {
   }
   R();
 }
+// Cuánto de lo que pagas te lo devuelven: todo, la mitad o una cantidad a mano
+function dpCalc() {
+  const a = rnd(parseFloat(q.a));
+  if (!(a > 0)) return null;
+  const p = q.dpart || "all";
+  if (p == "all") return { a, ret: a, own: 0 };
+  if (p == "half") { const r = rnd(a / 2); return { a, ret: r, own: rnd(a - r) }; }
+  const r = rnd(parseFloat(q.dpa));
+  if (!(r > 0)) return { a, none: 1 };
+  if (r > a) return { a, err: 1 };
+  return { a, ret: r, own: rnd(a - r) };
+}
+function dpTxt() {
+  const c = dpCalc();
+  if (!c) return "Escribe el importe que pagaste.";
+  if (c.none) return "Escribe cuánto te devuelven.";
+  if (c.err) return "Lo que te devuelven es más que lo que pagaste.";
+  return c.own > 0 ? `Pagaste <b>${f(c.a)}</b>. Te devuelven <b>${f(c.ret)}</b> y <b>${f(c.own)}</b> son tuyos (cuentan como gasto normal).` : `Te devuelven los <b>${f(c.ret)}</b> enteros.`;
+}
+function dpInfo() {
+  const e = $("dpi");
+  if (e) e.innerHTML = dpTxt();
+}
+function spAp(on) {
+  rd();
+  q.sp = on;
+  q.spf = on;
+  if (on) q.sm = q.sm || "eq";
+  R();
+}
 function vDvf() {
   return `<button class="chip" onclick="cancelE()" style="margin-bottom:10px">${ic("left", 16)} Volver</button>${ap ? `<div class="apb"><div class="t">${ic("card", 18)} Pago con Apple Pay${ap != "Apple Pay" ? " en " + esc(ap) : ""}</div><div class="s">Elige a qué cuenta te lo devuelven y pulsa «Guardar».${pqi != null && pq.length > 1 ? pq.length == 2 ? " Después te queda 1 más." : " Después te quedan " + (pq.length - 1) + " más." : ""}</div>${dupH("p")}${pqi != null && !pDupTxt ? '<button class="sec" onclick="skipP()">Descartar este pago</button>' : ""}</div>` : ""}<div class="card">${pt != "inf" || ap ? `<div style="display:flex;justify-content:space-between;align-items:center;gap:10px;margin-bottom:12px"><h2 style="margin:0">${q.id ? "Editar" : "Nuevo"}</h2>${tSeg()}</div>` : `<h2>${q.id ? "Editar gasto que te devuelven" : "Gasto que te devuelven"}</h2>`}<p class="tip hint" style="margin:-4px 0 12px">Pagas tú y luego te lo devuelven. Cuenta como gasto este mes y, cuando te lo devuelvan, como dinero que entra.</p>${q.id && (S.tx.find((x) => x.id == q.id) || {}).lkd ? `<label class="chk" style="margin-bottom:6px"><input type="checkbox" checked disabled><b>Es para devolverme algo que pagué yo</b></label><p class="lab">¿Qué te está pagando?</p><select disabled style="margin-bottom:10px"><option>${esc(S.tx.find((x) => x.id == q.id).lkd)}</option></select>` : ""}${!q.id && !ap ? `<label class="chk" style="margin-bottom:6px"><input type="checkbox" ${q.dpy !== false ? "checked" : ""} onchange="rd();q.dpy=this.checked;if(!this.checked)q.dlk='';R()"><b>Es para devolverme algo que pagué yo</b></label>${q.dpy !== false ? `<p class="lab">¿Qué te está pagando?</p><select onchange="rd();q.dlk=this.value;const o=S.tx.find(t=>t.id==q.dlk);if(o){q.a=String(o.a);q.rc=EC.includes(o.c)?o.c:'Otros';q.ac=o.ac}R()" style="margin-bottom:10px"><option value="">Nada en concreto</option>${S.tx.filter((t) => t.k == "g" && !t.r && t.sh == null && t.d >= addD(today(), -90)).sort((a, b) => b.d.localeCompare(a.d)).slice(0, 40).map((t) => `<option value="${t.id}" ${q.dlk == t.id ? "selected" : ""}>${fd(t.d).slice(0, 5)} · ${esc(t.c)}${t.what ? " · " + esc(t.what) : ""} · ${f0(t.a)}</option>`).join("")}</select>` : ""}` : ""}
-<p class="lab">Importe<span class="req">*</span></p><input id="qa" type="number" inputmode="decimal" step="0.01" min="0" placeholder="0,00" value="${esc(q.a)}" style="margin-bottom:10px">
+<p class="lab">${!q.id && !(q.dpy !== false && q.dlk && !ap) ? "Importe total que pagaste" : "Importe"}<span class="req">*</span></p><input id="qa" type="number" inputmode="decimal" step="0.01" min="0" placeholder="0,00" value="${esc(q.a)}" style="margin-bottom:10px" oninput="rd();dpInfo()">
+${!q.id && !(q.dpy !== false && q.dlk && !ap) ? `<p class="lab">¿Cuánto te devuelven?</p><div class="chips">${[["all", "Todo"], ["half", "La mitad"], ["man", "Otra cantidad"]].map(([k, v]) => `<button class="chip ${(q.dpart || "all") == k ? "on" : ""}" onclick="rd();q.dpart='${k}';R()">${v}</button>`).join("")}</div>${q.dpart == "man" ? `<input id="qdpa" type="number" inputmode="decimal" step="0.01" min="0" placeholder="0,00 € que te devuelven" value="${esc(q.dpa || "")}" style="margin-bottom:8px" oninput="rd();dpInfo()">` : ""}<div id="dpi" class="al" style="margin-bottom:10px">${dpTxt()}</div>` : ""}
 <p class="lab">Categoría</p>${catChips("rc")}${subF(q.rc)}
 ${ap ? "" : `<p class="lab">Pagado con</p>`}<select onchange="q.ac=this.value"${ap ? " hidden" : ""}>${AC.map((a) => `<option ${(q.ac || defAc()) == a ? "selected" : ""}>${esc(a)}</option>`).join("")}</select><p class="lab"${ap ? "" : ' style="margin-top:10px"'}>Te lo devuelven en</p><select onchange="q.rac=this.value">${AC.map((a) => `<option ${(q.rac || dAc()) == a ? "selected" : ""}>${esc(a)}</option>`).join("")}</select><div style="height:10px"></div>
 <div class="grid" style="margin-bottom:14px"><div><p class="lab">Fecha</p><input id="qd" type="date" value="${q.d || today()}"></div><div><p class="lab">Nota<span class="hint opt"> (opcional)</span></p><input id="qn" placeholder="${hOn() ? "Opcional" : ""}" value="${esc(q.n)}"></div></div>
@@ -2839,7 +2880,7 @@ ${needW() ? `<p class="lab">¿Qué es? (obligatorio)</p><input id="qwh" placehol
 ${g && sepMode() ? `<p class="lab">¿De tu paga o de tu sueldo?</p><div class="chips"><button class="chip ${(q.src || "p") == "p" ? "on" : ""}" onclick="rd();q.src='p';R()">Paga</button><button class="chip ${q.src == "s" ? "on" : ""}" onclick="rd();q.src='s';R()">Sueldo</button></div>` : ""}${g && q.id && S.tx.some((x) => x.id == q.id && x.sh != null) ? '<div class="al hint" style="margin-bottom:10px">Es un gasto dividido. Si cambias el importe, tu parte se ajusta sola; para cambiar cuántos sois, bórralo y apúntalo de nuevo.</div>' : ""}
 ${!g && sepMode() ? `<p class="lab">¿Es para tu paga o tu sueldo?</p><div class="chips"><button class="chip ${(q.src || "p") == "p" ? "on" : ""}" onclick="rd();q.src='p';R()">Paga</button><button class="chip ${q.src == "s" ? "on" : ""}" onclick="rd();q.src='s';R()">Sueldo</button></div>` : ""}<p class="lab">${g ? "Desde qué cuenta" : "A qué cuenta"}</p><div class="chips">${AC.map((a) => `<button class="chip ${q.ac == a ? "on" : ""}" onclick="sq('ac','${a}')">${a}</button>`).join("")}</div>
 <div class="grid" style="margin-bottom:10px"><div><p class="lab">Fecha</p><input id="qd" type="date" value="${q.d || today()}"></div><div><p class="lab">Nota<span class="hint opt"> (opcional)</span></p><input id="qn" placeholder="${hOn() ? "Opcional" : ""}" value="${esc(q.n)}"></div></div>
-${q.fxOn || !S.c2 ? "" : `<button class="chip" style="padding:6px 12px;font-size:13px;margin-bottom:6px" onclick="rd();q.fxOn=true;q.fxMan=false;q.cur=q.cur||S.cur;R();fxGet()">${ic("coins", 15)} Pagado en otra moneda</button>`}
+${ap && g && !q.id ? `<button class="chip" style="padding:6px 12px;font-size:13px;margin-bottom:6px;margin-right:6px" onclick="spAp(true)">${ic("coins", 15)} Pagué por varios</button>` : ""}${q.fxOn || !S.c2 ? "" : `<button class="chip" style="padding:6px 12px;font-size:13px;margin-bottom:6px" onclick="rd();q.fxOn=true;q.fxMan=false;q.cur=q.cur||S.cur;R();fxGet()">${ic("coins", 15)} Pagado en otra moneda</button>`}
 <button class="b" style="margin-top:12px" onclick="add()">${q.id ? "Guardar cambios" : g ? "Guardar gasto" : "Guardar dinero extra"}</button>${q.id ? `<button class="chip" style="width:100%;margin-top:8px;color:var(--red);border-color:var(--red)" onclick="delEd()">Borrar este movimiento</button>` : ""}</div>`;
 }
 let gmO = false;
@@ -2994,6 +3035,22 @@ function add() {
     }
     t.sh = spl.mine;
   }
+  if (t.r && !q.id) {
+    const dp = dpCalc();
+    if (!dp || dp.none || dp.err) {
+      toast(dp && dp.err ? "Lo que te devuelven es más que lo que pagaste" : "Escribe cuánto te devuelven");
+      const e = $("qdpa");
+      if (e) e.focus();
+      return;
+    }
+    if (dp.own > 0) {
+      t.a = dp.ret;
+      const own = { id: uid(), k: "g", a: dp.own, c: t.c, r: false, ok: false, ac: t.ac, m: "", d: t.d, n: t.n, what: t.what, ot: t.ot };
+      if (t.src) own.src = t.src;
+      S.tx.push(own);
+      msg = "Guardado · te devuelven " + f(dp.ret) + " · " + f(dp.own) + " son tuyos";
+    }
+  }
   if (q.id) {
     const o = S.tx.find((x) => x.id == q.id);
     if (o && o.sh != null && !t.r) {
@@ -3036,6 +3093,8 @@ function add() {
   q.sn = "2";
   q.snm = "";
   q.sm = "eq";
+  q.dpart = "all";
+  q.dpa = "";
   q.rows = [];
   q.ac = defAc();
   tab = pt || "res";
@@ -3068,6 +3127,8 @@ function cancelE() {
   q.sn = "2";
   q.snm = "";
   q.sm = "eq";
+  q.dpart = "all";
+  q.dpa = "";
   q.rows = [];
   q.id = null;
   q.a = "";
@@ -3885,7 +3946,7 @@ function R0() {
   const n = tab == "res" || tab == "inf" || tab == "biz" ? ["nm", (new Date(mo + "-01T12:00")).toLocaleDateString("es-ES", { month: "long", year: "numeric" })] : tab == "ano" ? ["ny", yr] : tab == "sem" ? ["nw", wl()] : tab == "dia" ? ["nd", (new Date(dday + "T12:00")).toLocaleDateString("es-ES", { weekday: "short", day: "numeric", month: "short" })] : null;
   $("hn").innerHTML = n ? `<button class="x" onclick="${n[0]}(-1)" aria-label="Anterior">${ic("left", 20)}</button><strong style="text-align:center;font-size:15px">${n[1]}</strong><button class="x" onclick="${n[0]}(1)" aria-label="Siguiente">${ic("right", 20)}</button>` : "";
   $("nav").innerHTML = visT().map((k) => [k, k == "inv" ? "Invertir" : tabN(k)]).map(([k, v]) => `<button class="${k == tab || k == "vis" && isV(tab) || k == "biz" && tab == "bzf" ? "on" : ""}" onclick="go('${k}')"><svg viewBox="0 0 24 24" width="22" height="22" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">${IC[k]}</svg><span>${v}</span></button>`).join("");
-  $("app").innerHTML = (navigator.onLine ? "" : `<div class="offl">${ic("cloud", 15)} Sin conexión. Lo que apuntes se guarda en el móvil y la copia se hace sola al volver internet.</div>`) + (isV(tab) ? vSeg() : "") + (sbDown && S.sbu && navigator.onLine && tab != "gas" && tab != "bzf" && tab != "bus" ? sbBan() : "") + (tab != "gas" && tab != "bzf" && tab != "bus" && tab != "pre" && !sbDown && bkDue() ? bkBan(bkDue()) : "") + (pq.length && tab != "gas" && !(tab == "bzf" && bpi != null) ? `<div class="apb"><div class="t">${qTit()}</div><div class="s">${esc(qDes(pq[0]))}${pq.length > 1 ? " y " + (pq.length - 1) + " más" : ""}</div><button onclick="openP()">Revisar y apuntar</button></div>` : "") + { sem: vSem, ano: vAno, res: vRes, gas: vGas, bzf: vBzF, bus: vBus, cue: vCue, pre: () => vPre() + `<div class="card" style="text-align:center"><p class="mut" style="font-size:13px;margin:0 0 8px">Versión de la app: <b>19 nov · 13:55</b></p><button class="chip" onclick="updApp()">Buscar actualización</button><p class="mut" style="font-size:12px;margin:8px 0 0">No borra tus datos. Si tienes internet, recarga la app con la última versión.</p></div>` + vCats() + vCont() + vUI() + vExp() + `<div class="endb"><button class="chip" onclick="tourGo()">${ic("play", 17)} Ver tutorial</button><button class="chip" onclick="obOn=true;ob=0;go('res')">${ic("refresh", 17)} Repetir bienvenida</button></div>`, inf: vInf, biz: vBiz, dia: vDia, inv: vInv }[tab]();
+  $("app").innerHTML = (navigator.onLine ? "" : `<div class="offl">${ic("cloud", 15)} Sin conexión. Lo que apuntes se guarda en el móvil y la copia se hace sola al volver internet.</div>`) + (isV(tab) ? vSeg() : "") + (sbDown && S.sbu && navigator.onLine && tab != "gas" && tab != "bzf" && tab != "bus" ? sbBan() : "") + (tab != "gas" && tab != "bzf" && tab != "bus" && tab != "pre" && !sbDown && bkDue() ? bkBan(bkDue()) : "") + (pq.length && tab != "gas" && !(tab == "bzf" && bpi != null) ? `<div class="apb"><div class="t">${qTit()}</div><div class="s">${esc(qDes(pq[0]))}${pq.length > 1 ? " y " + (pq.length - 1) + " más" : ""}</div><button onclick="openP()">Revisar y apuntar</button></div>` : "") + { sem: vSem, ano: vAno, res: vRes, gas: vGas, bzf: vBzF, bus: vBus, cue: vCue, pre: () => vPre() + `<div class="card" style="text-align:center"><p class="mut" style="font-size:13px;margin:0 0 8px">Versión de la app: <b>8 dic · 12:10</b></p><button class="chip" onclick="updApp()">Buscar actualización</button><p class="mut" style="font-size:12px;margin:8px 0 0">No borra tus datos. Si tienes internet, recarga la app con la última versión.</p></div>` + vCats() + vCont() + vUI() + vExp() + `<div class="endb"><button class="chip" onclick="tourGo()">${ic("play", 17)} Ver tutorial</button><button class="chip" onclick="obOn=true;ob=0;go('res')">${ic("refresh", 17)} Repetir bienvenida</button></div>`, inf: vInf, biz: vBiz, dia: vDia, inv: vInv }[tab]();
   $("fab").hidden = tab == "gas" || tab == "bzf" || tab == "cue" || tab == "bus";
   if (tab == "pre") {
     accSet();
