@@ -353,10 +353,7 @@ function bal(a) {
   });
   (S.bz || []).forEach((x) => {
     if (x.t != "deb" && x.ac == a && x.d >= s) b += x.t == "rec" ? x.a : -x.a;
-    if (x.ac == a && !x.g && !x.rr) {
-      if (x.t == "deb" && x.d >= s) b -= x.a;
-      if (x.t == "rec" && x.dd && x.dd >= s) b -= x.a;
-    }
+    // «Me deben» no mueve la cuenta: solo entra dinero cuando te lo pagan (pasa a «Me hicieron»).
   });
   (S.ow || []).forEach((x) => (x.pays || []).forEach((y) => {
     if (y.ac == a && y.d >= s) b -= y.v;
@@ -422,10 +419,6 @@ function movs(a) {
   });
   (S.bz || []).forEach((x) => {
     if (x.t != "deb" && x.ac == a && x.d >= s) l.push({ d: x.d, n: (x.t == "env" ? "Bizum a " : "Bizum de ") + x.p + (x.c ? " · " + x.c : ""), v: x.t == "rec" ? x.a : -x.a });
-    if (x.ac == a && !x.g && !x.rr) {
-      if (x.t == "deb" && x.d >= s) l.push({ d: x.d, n: "Prestado a " + x.p + (x.c ? " · " + x.c : ""), v: -x.a });
-      if (x.t == "rec" && x.dd && x.dd >= s) l.push({ d: x.dd, n: "Prestado a " + x.p + (x.c ? " · " + x.c : ""), v: -x.a });
-    }
   });
   (S.ow || []).forEach((x) => (x.pays || []).forEach((y) => {
     if (y.ac == a && y.d >= s) l.push({ d: y.d, n: "Pago a " + x.p + " · Debo" + (x.c ? " · " + x.c : ""), v: -y.v });
@@ -3984,7 +3977,7 @@ function R0() {
   const n = tab == "res" || tab == "inf" || tab == "biz" ? ["nm", (new Date(mo + "-01T12:00")).toLocaleDateString("es-ES", { month: "long", year: "numeric" })] : tab == "ano" ? ["ny", yr] : tab == "sem" ? ["nw", wl()] : tab == "dia" ? ["nd", (new Date(dday + "T12:00")).toLocaleDateString("es-ES", { weekday: "short", day: "numeric", month: "short" })] : null;
   $("hn").innerHTML = n ? `<button class="x" onclick="${n[0]}(-1)" aria-label="Anterior">${ic("left", 20)}</button><strong style="text-align:center;font-size:15px">${n[1]}</strong><button class="x" onclick="${n[0]}(1)" aria-label="Siguiente">${ic("right", 20)}</button>` : "";
   $("nav").innerHTML = visT().map((k) => [k, k == "inv" ? "Invertir" : tabN(k)]).map(([k, v]) => `<button class="${k == tab || k == "vis" && isV(tab) || k == "biz" && tab == "bzf" ? "on" : ""}" onclick="go('${k}')"><svg viewBox="0 0 24 24" width="22" height="22" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">${IC[k]}</svg><span>${v}</span></button>`).join("");
-  $("app").innerHTML = (navigator.onLine ? "" : `<div class="offl">${ic("cloud", 15)} Sin conexión. Lo que apuntes se guarda en el móvil y la copia se hace sola al volver internet.</div>`) + (isV(tab) ? vSeg() : "") + (sbDown && S.sbu && navigator.onLine && tab != "gas" && tab != "bzf" && tab != "bus" ? sbBan() : "") + (tab != "gas" && tab != "bzf" && tab != "bus" && tab != "pre" && !sbDown && bkDue() ? bkBan(bkDue()) : "") + (pq.length && tab != "gas" && !(tab == "bzf" && bpi != null) ? `<div class="apb"><div class="t">${qTit()}</div><div class="s">${esc(qDes(pq[0]))}${pq.length > 1 ? " y " + (pq.length - 1) + " más" : ""}</div><button onclick="openP()">Revisar y apuntar</button></div>` : "") + { sem: vSem, ano: vAno, res: vRes, gas: vGas, bzf: vBzF, bus: vBus, cue: vCue, pre: () => vPre() + `<div class="card" style="text-align:center"><p class="mut" style="font-size:13px;margin:0 0 8px">Versión de la app: <b>8 dic · 12:40</b></p><button class="chip" onclick="updApp()">Buscar actualización</button><p class="mut" style="font-size:12px;margin:8px 0 0">No borra tus datos. Si tienes internet, recarga la app con la última versión.</p></div>` + vCats() + vCont() + vUI() + vExp() + `<div class="endb"><button class="chip" onclick="tourGo()">${ic("play", 17)} Ver tutorial</button><button class="chip" onclick="obOn=true;ob=0;go('res')">${ic("refresh", 17)} Repetir bienvenida</button></div>`, inf: vInf, biz: vBiz, dia: vDia, inv: vInv }[tab]();
+  $("app").innerHTML = (navigator.onLine ? "" : `<div class="offl">${ic("cloud", 15)} Sin conexión. Lo que apuntes se guarda en el móvil y la copia se hace sola al volver internet.</div>`) + (isV(tab) ? vSeg() : "") + (sbDown && S.sbu && navigator.onLine && tab != "gas" && tab != "bzf" && tab != "bus" ? sbBan() : "") + (tab != "gas" && tab != "bzf" && tab != "bus" && tab != "pre" && !sbDown && bkDue() ? bkBan(bkDue()) : "") + (pq.length && tab != "gas" && !(tab == "bzf" && bpi != null) ? `<div class="apb"><div class="t">${qTit()}</div><div class="s">${esc(qDes(pq[0]))}${pq.length > 1 ? " y " + (pq.length - 1) + " más" : ""}</div><button onclick="openP()">Revisar y apuntar</button></div>` : "") + { sem: vSem, ano: vAno, res: vRes, gas: vGas, bzf: vBzF, bus: vBus, cue: vCue, pre: () => vPre() + `<div class="card" style="text-align:center"><p class="mut" style="font-size:13px;margin:0 0 8px">Versión de la app: <b>12 dic · 11:30</b></p><button class="chip" onclick="updApp()">Buscar actualización</button><p class="mut" style="font-size:12px;margin:8px 0 0">No borra tus datos. Si tienes internet, recarga la app con la última versión.</p></div>` + vCats() + vCont() + vUI() + vExp() + `<div class="endb"><button class="chip" onclick="tourGo()">${ic("play", 17)} Ver tutorial</button><button class="chip" onclick="obOn=true;ob=0;go('res')">${ic("refresh", 17)} Repetir bienvenida</button></div>`, inf: vInf, biz: vBiz, dia: vDia, inv: vInv }[tab]();
   $("fab").hidden = tab == "gas" || tab == "bzf" || tab == "cue" || tab == "bus";
   if (tab == "pre") {
     accSet();
